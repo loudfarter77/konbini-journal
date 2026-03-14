@@ -163,21 +163,29 @@ function DayReceipt({ date, dayEntries, printing, filter, onDelete, onFilterByCa
       </div>
 
       {/* Snapshotted receipt area */}
-      <div ref={receiptRef} style={{ background: '#f7f3eb', padding: '16px 12px' }}>
-        {/* Receipt header */}
-        <div style={{ textAlign: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 9, letterSpacing: '0.3em', color: '#ccc', marginBottom: 2 }}>━━━━━━━━━━━━━━━━━━━━━━━</div>
-          <div style={{ fontSize: 9, letterSpacing: '0.25em', color: '#999', marginBottom: 2 }}>FOUND THINGS JOURNAL ／ 見つけたもの</div>
-          <div style={{ fontSize: 22, letterSpacing: '0.12em', color: '#1a1a1a', lineHeight: 1.1, marginBottom: 2, fontFamily: "'Share Tech Mono', monospace" }}>{storeName}</div>
-          <div style={{ fontSize: 9, letterSpacing: '0.18em', color: '#bbb', marginBottom: 2 }}>{fmtDate(date)}</div>
-          <div style={{ fontSize: 9, letterSpacing: '0.3em', color: '#ccc' }}>━━━━━━━━━━━━━━━━━━━━━━━</div>
+      <div ref={receiptRef} style={{ background: '#f7f3eb', padding: '16px 12px', fontFamily: "'Share Tech Mono', monospace" }}>
+        {/* Compact date header for snapshot */}
+        <div style={{ textAlign: 'center', marginBottom: 10 }}>
+          <div style={{ fontSize: 9, letterSpacing: '0.3em', color: '#ccc', marginBottom: 3 }}>━━━━━━━━━━━━━━━━━━━━━━━</div>
+          <div style={{ fontSize: 18, letterSpacing: '0.12em', color: '#1a1a1a', lineHeight: 1.1, marginBottom: 2 }}>{storeName}</div>
+          <div style={{ fontSize: 9, letterSpacing: '0.2em', color: '#bbb' }}>{fmtDate(date)}</div>
+          <div style={{ fontSize: 9, letterSpacing: '0.3em', color: '#ccc', marginTop: 3 }}>━━━━━━━━━━━━━━━━━━━━━━━</div>
         </div>
 
         {/* Entries */}
         {dayEntries.map(entry => (
-          <div key={entry.id} style={{ padding: '7px 0', borderBottom: '1px dashed #ddd' }}>
-            <div style={{ fontSize: 9, letterSpacing: '0.12em', color: '#888', background: '#e8e4dc', padding: '1px 5px', border: '1px solid #d4d0c8', display: 'inline-block', marginBottom: 4 }}>
-              {CATEGORY_SYMBOLS[entry.category]} {entry.category}
+          <div key={entry.id} style={{ padding: '7px 0', borderBottom: '1px dashed #ddd' }}
+            onMouseEnter={e => (e.currentTarget.querySelector('.tear-btn') as HTMLElement | null)?.style && ((e.currentTarget.querySelector('.tear-btn') as HTMLElement).style.opacity = '1')}
+            onMouseLeave={e => (e.currentTarget.querySelector('.tear-btn') as HTMLElement | null)?.style && ((e.currentTarget.querySelector('.tear-btn') as HTMLElement).style.opacity = '0')}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+              <div style={{ fontSize: 9, letterSpacing: '0.12em', color: '#888', background: '#e8e4dc', padding: '1px 5px', border: '1px solid #d4d0c8', display: 'inline-block' }}>
+                {CATEGORY_SYMBOLS[entry.category]} {entry.category}
+              </div>
+              <button className="tear-btn" onClick={() => onDelete(entry.id)}
+                style={{ fontSize: 9, background: 'transparent', border: 'none', color: '#bbb', cursor: 'pointer', marginLeft: 'auto', opacity: 0, transition: 'opacity 0.15s', padding: '1px 4px', letterSpacing: '0.1em' }}>
+                ✕
+              </button>
             </div>
             <div style={{ fontSize: 11, color: '#1a1a1a', lineHeight: 1.65, letterSpacing: '0.03em' }}>{entry.text}</div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
@@ -215,20 +223,6 @@ function DayReceipt({ date, dayEntries, printing, filter, onDelete, onFilterByCa
       >
         {sharing ? '◎ PREPARING...' : '↑ SHARE THIS RECEIPT'}
       </button>
-
-      {/* Interactive entry actions (delete etc) — outside snapshot */}
-      <div style={{ marginTop: 4 }}>
-        {dayEntries.map(entry => (
-          <EntryCard
-            key={`action-${entry.id}`}
-            entry={entry}
-            printing={printing === entry.id}
-            onDelete={onDelete}
-            onFilterByCategory={onFilterByCategory}
-            actionsOnly={true}
-          />
-        ))}
-      </div>
     </div>
   )
 }
