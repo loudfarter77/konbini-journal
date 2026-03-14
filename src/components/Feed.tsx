@@ -25,9 +25,10 @@ interface DailyTotalProps {
   entries: Entry[]
   getDailyTotal: (date: string) => Promise<string | null>
   saveDailyTotal: (date: string, text: string) => Promise<void>
+  onTotalChange?: (text: string | null) => void
 }
 
-function DailyTotal({ date, entries, getDailyTotal, saveDailyTotal }: DailyTotalProps) {
+function DailyTotal({ date, entries, getDailyTotal, saveDailyTotal, onTotalChange }: DailyTotalProps) {
   const [total,   setTotal]   = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [loaded,  setLoaded]  = useState(false)
@@ -35,30 +36,29 @@ function DailyTotal({ date, entries, getDailyTotal, saveDailyTotal }: DailyTotal
 
   useEffect(() => {
     getDailyTotal(date).then(saved => {
-      if (saved) setTotal(saved)
+      if (saved) { setTotal(saved); onTotalChange?.(saved) }
       setLoaded(true)
     })
   }, [date])
 
   const generate = async () => {
     setLoading(true)
-    const prompt = `You are the cashier at a Tokyo convenience store called Konbini. A customer has been logging their found things today — small fragments of the world they noticed. Here are their entries:
+    const prompt = `You are the spirit of a small Tokyo convenience store — warm, a little magical, quietly observant. A customer has been collecting fragments of their day, small things they noticed and held onto. Here are their findings:
 
 ${entries.map(e => `[${e.category}] ${e.text}`).join('\n')}
 
-Write their お会計 (your total) — a short, poetic receipt note of 2-3 sentences. Observe what connects these fragments. Be specific to what they actually noticed. Write in the tone of a thoughtful cashier who has been paying attention. Receipt-style: clipped, precise, a little warm. End with something that lingers. Do not use bullet points or lists. Do not be generic. No greetings or sign-offs.`
+Write their お会計 — their total for the day. 2-3 sentences. Find the hidden thread connecting what they noticed. Be whimsical and tender. Use gentle, surprising imagery. Write as if the world is slightly more alive than people realise — as if the cat on the fire escape and the rain and the elevator song are all somehow in conversation. Avoid being generic or greeting-card sweet. No bullet points. No greetings or sign-offs. End on something that feels like a small gift.`
 
     try {
       const res = await fetch(PROXY, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [{ role: 'user', content: prompt }],
-        }),
+        body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] }),
       })
       const data = await res.json()
       const text = data.content?.[0]?.text ?? 'Could not generate total.'
       setTotal(text)
+      onTotalChange?.(text)
       await saveDailyTotal(date, text)
     } catch {
       setTotal('Connection error. Try again.')
@@ -99,8 +99,8 @@ Write their お会計 (your total) — a short, poetic receipt note of 2-3 sente
   )
 }
 
-// ── Day Receipt (shareable) ───────────────────────────────────────
-interface DayReceiptProps {
+// ── Day section ───────────────────────────────────────────────────
+interface DaySectionProps {
   date: string
   dayEntries: Entry[]
   printing: number | null
@@ -112,30 +112,68 @@ interface DayReceiptProps {
   storeName: string
 }
 
-function DayReceipt({ date, dayEntries, printing, filter, onDelete, onFilterByCategory, getDailyTotal, saveDailyTotal, storeName }: DayReceiptProps) {
-  const receiptRef = useRef<HTMLDivElement>(null)
+function DaySection({ date, dayEntries, printing, filter, onDelete, onFilterByCategory, getDailyTotal, saveDailyTotal, storeName }: DaySectionProps) {
   const [sharing, setSharing] = useState(false)
+  const [dailyTotal, setDailyTotal] = useState<string | null>(null)
 
   const shareReceipt = async () => {
-    if (!receiptRef.current) return
     setSharing(true)
     try {
-      const canvas = await html2canvas(receiptRef.current, {
+      // Build an offscreen receipt div
+      const el = document.createElement('div')
+      el.style.cssText = `
+        position: fixed; left: -9999px; top: 0;
+        width: 380px; padding: 24px 20px;
+        background: #f7f3eb;
+        font-family: 'Share Tech Mono', monospace;
+      `
+
+      el.innerHTML = `
+        <div style="text-align:center;margin-bottom:14px;">
+          <div style="font-size:8px;letter-spacing:0.35em;color:#ccc;margin-bottom:3px;">━━━━━━━━━━━━━━━━━━━━━━━</div>
+          <div style="font-size:9px;letter-spacing:0.28em;color:#999;margin-bottom:3px;">FOUND THINGS JOURNAL ／ 見つけたもの</div>
+          <div style="font-size:26px;letter-spacing:0.12em;color:#1a1a1a;line-height:1.1;margin-bottom:3px;">${storeName}</div>
+          <div style="font-size:9px;letter-spacing:0.2em;color:#bbb;margin-bottom:3px;">${fmtDate(date)}</div>
+          <div style="font-size:8px;letter-spacing:0.35em;color:#ccc;">━━━━━━━━━━━━━━━━━━━━━━━</div>
+        </div>
+        ${dayEntries.map(e => `
+          <div style="padding:8px 0;border-bottom:1px dashed #ddd;">
+            <div style="font-size:8px;letter-spacing:0.12em;color:#888;background:#e8e4dc;padding:1px 5px;border:1px solid #d4d0c8;display:inline-block;margin-bottom:3px;">
+              ${CATEGORY_SYMBOLS[e.category]} ${e.category}
+            </div>
+            <div style="font-size:11px;color:#1a1a1a;line-height:1.65;letter-spacing:0.03em;">${e.text}</div>
+            <div style="font-size:8px;color:#bbb;letter-spacing:0.14em;margin-top:3px;">${e.time}</div>
+          </div>
+        `).join('')}
+        ${dailyTotal ? `
+          <div style="margin-top:16px;border-top:1px dashed #ccc;padding-top:12px;">
+            <div style="font-size:9px;letter-spacing:0.3em;color:#888;text-align:center;margin-bottom:8px;">お会計 ／ YOUR TOTAL</div>
+            <div style="font-size:11px;color:#333;line-height:1.8;letter-spacing:0.03em;font-style:italic;">${dailyTotal}</div>
+          </div>
+        ` : ''}
+        <div style="text-align:center;margin-top:16px;">
+          <div style="font-size:8px;color:#ccc;letter-spacing:0.2em;margin-top:4px;">${String(dayEntries.length).padStart(6,'0')}-FOUND</div>
+          <div style="margin-top:10px;font-size:9px;color:#ccc;letter-spacing:0.2em;line-height:2;">ありがとうございました<br/>THANK YOU FOR NOTICING</div>
+        </div>
+      `
+
+      document.body.appendChild(el)
+
+      const canvas = await html2canvas(el, {
         backgroundColor: '#f7f3eb',
         scale: 2,
         useCORS: true,
         logging: false,
       })
+
+      document.body.removeChild(el)
+
       canvas.toBlob(async (blob) => {
         if (!blob) return
         const file = new File([blob], `${storeName}-${date}.png`, { type: 'image/png' })
         if (navigator.share && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: `${storeName} — ${fmtDate(date)}`,
-          })
+          await navigator.share({ files: [file], title: `${storeName} — ${fmtDate(date)}` })
         } else {
-          // Fallback: download
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url
@@ -143,79 +181,49 @@ function DayReceipt({ date, dayEntries, printing, filter, onDelete, onFilterByCa
           a.click()
           URL.revokeObjectURL(url)
         }
+        setSharing(false)
       }, 'image/png')
     } catch (e) {
       console.error(e)
-    } finally {
       setSharing(false)
     }
   }
 
   return (
     <div>
-      {/* Date header */}
+      {/* Date separator */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '16px 0 8px' }}>
         <div style={{ flex: 1, borderTop: '1px dashed #ccc' }} />
-        <div style={{ fontSize: 11, color: '#aaa', letterSpacing: '0.2em', whiteSpace: 'nowrap' }}>
-          {fmtDate(date)}
-        </div>
+        <div style={{ fontSize: 11, color: '#aaa', letterSpacing: '0.2em', whiteSpace: 'nowrap' }}>{fmtDate(date)}</div>
         <div style={{ flex: 1, borderTop: '1px dashed #ccc' }} />
       </div>
 
-      {/* Snapshotted receipt area */}
-      <div ref={receiptRef} style={{ background: '#f7f3eb', padding: '16px 12px', fontFamily: "'Share Tech Mono', monospace" }}>
-        {/* Compact date header for snapshot */}
-        <div style={{ textAlign: 'center', marginBottom: 10 }}>
-          <div style={{ fontSize: 9, letterSpacing: '0.3em', color: '#ccc', marginBottom: 3 }}>━━━━━━━━━━━━━━━━━━━━━━━</div>
-          <div style={{ fontSize: 18, letterSpacing: '0.12em', color: '#1a1a1a', lineHeight: 1.1, marginBottom: 2 }}>{storeName}</div>
-          <div style={{ fontSize: 9, letterSpacing: '0.2em', color: '#bbb' }}>{fmtDate(date)}</div>
-          <div style={{ fontSize: 9, letterSpacing: '0.3em', color: '#ccc', marginTop: 3 }}>━━━━━━━━━━━━━━━━━━━━━━━</div>
-        </div>
+      {/* Normal entries */}
+      {dayEntries.map(entry => (
+        <EntryCard
+          key={entry.id}
+          entry={entry}
+          printing={printing === entry.id}
+          onDelete={onDelete}
+          onFilterByCategory={onFilterByCategory}
+        />
+      ))}
 
-        {/* Entries */}
-        {dayEntries.map(entry => (
-          <div key={entry.id} style={{ padding: '7px 0', borderBottom: '1px dashed #ddd' }}
-            onMouseEnter={e => (e.currentTarget.querySelector('.tear-btn') as HTMLElement | null)?.style && ((e.currentTarget.querySelector('.tear-btn') as HTMLElement).style.opacity = '1')}
-            onMouseLeave={e => (e.currentTarget.querySelector('.tear-btn') as HTMLElement | null)?.style && ((e.currentTarget.querySelector('.tear-btn') as HTMLElement).style.opacity = '0')}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-              <div style={{ fontSize: 9, letterSpacing: '0.12em', color: '#888', background: '#e8e4dc', padding: '1px 5px', border: '1px solid #d4d0c8', display: 'inline-block' }}>
-                {CATEGORY_SYMBOLS[entry.category]} {entry.category}
-              </div>
-              <button className="tear-btn" onClick={() => onDelete(entry.id)}
-                style={{ fontSize: 9, background: 'transparent', border: 'none', color: '#bbb', cursor: 'pointer', marginLeft: 'auto', opacity: 0, transition: 'opacity 0.15s', padding: '1px 4px', letterSpacing: '0.1em' }}>
-                ✕
-              </button>
-            </div>
-            <div style={{ fontSize: 11, color: '#1a1a1a', lineHeight: 1.65, letterSpacing: '0.03em' }}>{entry.text}</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-              <div style={{ fontSize: 9, color: '#bbb', letterSpacing: '0.14em' }}>{entry.time}</div>
-              <Barcode seed={entry.id} width={36} height={8} />
-            </div>
-          </div>
-        ))}
+      {/* Daily total */}
+      <DailyTotal
+        date={date}
+        entries={dayEntries}
+        getDailyTotal={getDailyTotal}
+        saveDailyTotal={saveDailyTotal}
+        onTotalChange={setDailyTotal}
+      />
 
-        {/* Daily total if exists */}
-        <DailyTotal date={date} entries={dayEntries} getDailyTotal={getDailyTotal} saveDailyTotal={saveDailyTotal} />
-
-        {/* Receipt footer */}
-        <div style={{ textAlign: 'center', marginTop: 14 }}>
-          <Barcode width={90} height={18} seed={dayEntries.length * 17 + 3} />
-          <div style={{ fontSize: 9, color: '#ccc', letterSpacing: '0.2em', marginTop: 3 }}>
-            {String(dayEntries.length).padStart(6, '0')}-FOUND
-          </div>
-          <div style={{ marginTop: 8, fontSize: 9, color: '#ccc', letterSpacing: '0.18em', lineHeight: 2 }}>
-            ありがとうございました<br />THANK YOU FOR NOTICING
-          </div>
-        </div>
-      </div>
-
-      {/* Share button — outside snapshot area */}
+      {/* Share button */}
       <button
         onClick={shareReceipt}
         disabled={sharing}
         style={{
-          width: '100%', marginTop: 8, fontSize: 11, letterSpacing: '0.18em',
+          width: '100%', marginTop: 12, fontSize: 11, letterSpacing: '0.18em',
           padding: '9px 0', background: 'transparent',
           border: '1px solid #ccc', color: '#888',
           cursor: sharing ? 'default' : 'pointer', transition: 'all 0.15s',
@@ -261,7 +269,7 @@ export function Feed({ entries, filtered, printing, filter, onDelete, onFilterBy
         )}
 
         {Object.entries(grouped).map(([date, dayEntries]) => (
-          <DayReceipt
+          <DaySection
             key={date}
             date={date}
             dayEntries={dayEntries}
@@ -275,7 +283,6 @@ export function Feed({ entries, filtered, printing, filter, onDelete, onFilterBy
           />
         ))}
 
-        {/* Footer tally */}
         {entries.length > 0 && (
           <div style={{ marginTop: 28 }}>
             <div style={{ borderTop: '1px solid #d0ccc4', marginBottom: 10 }} />
@@ -299,6 +306,16 @@ export function Feed({ entries, filtered, printing, filter, onDelete, onFilterBy
                 </div>
               )
             })}
+            <div style={{ borderTop: '1px dashed #d0ccc4', margin: '10px 0' }} />
+            <div style={{ textAlign: 'center', marginTop: 10 }}>
+              <Barcode width={100} height={20} seed={entries.length * 17 + 3} />
+              <div style={{ fontSize: 11, color: '#ccc', letterSpacing: '0.2em', marginTop: 4 }}>
+                {String(entries.length).padStart(6, '0')}-FOUND
+              </div>
+            </div>
+            <div style={{ textAlign: 'center', marginTop: 14, fontSize: 12, color: '#ccc', letterSpacing: '0.2em', lineHeight: 2.2 }}>
+              ありがとうございました<br />THANK YOU FOR NOTICING
+            </div>
           </div>
         )}
       </div>
