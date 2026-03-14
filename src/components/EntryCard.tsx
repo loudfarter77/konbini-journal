@@ -8,11 +8,25 @@ interface Props {
   printing: boolean
   onDelete: (id: number) => void
   onFilterByCategory: (cat: Category) => void
+  actionsOnly?: boolean
 }
 
-export function EntryCard({ entry, printing, onDelete, onFilterByCategory }: Props) {
+export function EntryCard({ entry, printing, onDelete, onFilterByCategory, actionsOnly = false }: Props) {
   const [confirming, setConfirming] = useState(false)
-  const [hovered, setHovered] = useState(false)
+  const [hovered,    setHovered]    = useState(false)
+
+  // actionsOnly mode: just show the delete confirm bar, used below the snapshot
+  if (actionsOnly) {
+    return confirming ? (
+      <div style={{ background: '#1a1a1a', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 1 }}>
+        <div style={{ fontSize: 11, color: '#f0ece4', letterSpacing: '0.1em', flex: 1 }}>TEAR — {entry.text.slice(0, 40)}...?</div>
+        <button onClick={() => { onDelete(entry.id); setConfirming(false) }}
+          style={{ fontSize: 11, padding: '4px 10px', background: '#f0ece4', border: 'none', color: '#1a1a1a', cursor: 'pointer', letterSpacing: '0.1em' }}>TEAR</button>
+        <button onClick={() => setConfirming(false)}
+          style={{ fontSize: 11, padding: '4px 10px', background: 'transparent', border: '1px solid #555', color: '#aaa', cursor: 'pointer', letterSpacing: '0.1em' }}>KEEP</button>
+      </div>
+    ) : null
+  }
 
   return (
     <div style={{ animation: printing ? 'printIn 0.35s ease both' : 'none' }}>

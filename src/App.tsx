@@ -31,10 +31,6 @@ export default function App() {
     return true
   })
 
-  const handleFilterByCategory = (cat: Category) => {
-    setFilter(prev => prev === cat ? null : cat)
-  }
-
   return (
     <div style={{
       height: '100dvh',
@@ -78,9 +74,10 @@ export default function App() {
         printing={printing}
         filter={filter}
         onDelete={deleteEntry}
-        onFilterByCategory={handleFilterByCategory}
+        onFilterByCategory={(cat) => setFilter(prev => prev === cat ? null : cat)}
         getDailyTotal={getDailyTotal}
         saveDailyTotal={saveDailyTotal}
+        storeName={storeName}
       />
     </div>
   )
